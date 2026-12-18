@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI DLC Studio
 
-## Getting Started
+A colourful, hands-on web app for delivering the **6-hour AI Development Life Cycle workshop** as **3 sessions × 2 hours**.
+It is built around one project, *Student Performance Risk Prediction*, taken from problem framing to a deployed, monitored and retrained model.
 
-First, run the development server:
+- **Next.js 16** (App Router, Cache Components) + Tailwind CSS 4
+- **LangGraph.js** agentic AI Coach (router → retriever → 6 specialist agents)
+- **Groq** for fast LLM inference (`llama-3.1-8b-instant` router, `llama-3.3-70b-versatile` answers)
+- A **verified Python starter kit**: notebooks, dataset, FastAPI service, tests and templates
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd aidlc-workshop
+npm install
+cp .env.example .env.local      # add your GROQ_API_KEY (free at console.groq.com)
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Everything except the AI Coach works without a key.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What's inside
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Purpose |
+|---|---|
+| `/` | Lifecycle ring, the 3 days, project overview, playground and coach entry points |
+| `/day/1` … `/day/3` | 120-minute run-sheets (timed blocks, % hands-on), prep checklists, deliverables, exit tickets |
+| `/module/1` … `/module/8` | **Hands-on Lab** (step-by-step code, expected output, progress tracking), **Challenges** (timers, hints, solutions), **Learn**, **Use Cases**, **Quiz**, **Trainer Notes** |
+| `/playground` | Framing Canvas (AI-reviewed) · Dataset Detective · Threshold Lab · API Request Builder · Drift Radar |
+| `/assistant` | LangGraph + Groq AI Coach with a live graph-path view and agent trace |
+| `/library` | Cheat sheets, glossary and curated resources |
+| `/trainer` | Timing matrix, pre-session checklist, kit downloads, setup, capstone rubric and troubleshooting |
 
-## Learn More
+## The 3-day split (360 min)
 
-To learn more about Next.js, take a look at the following resources:
+| Day | Modules | Hands-on |
+|---|---|---|
+| 1 · Frame & Explore | M1 Problem framing (30) · M2 Data understanding (40) · M3 EDA & prep (50) | ~73% |
+| 2 · Build & Evaluate | Day 1 recap (5) · M4 Model development (65) · M5 Evaluation & RAI (50) | ~81% |
+| 3 · Ship & Sustain | M6 Deployment (45) · M7 Monitoring (30) · M8 Capstone (45) | ~83% |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## AI Coach architecture (`src/lib/agent/graph.ts`)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+START → router ─→ retrieve ─┬─► tutor
+                            ├─► code_mentor
+                            ├─► lab_coach
+                            ├─► quiz_master
+                            ├─► framing_reviewer
+                            └─► off_topic ──► END
+```
 
-## Deploy on Vercel
+- **router**: a small Groq model classifies intent and module (the UI can force a mode).
+- **retrieve**: BM25 search over this workshop's own curriculum (`src/lib/agent/retrieve.ts`).
+- **specialists**: persona prompts on a larger Groq model, grounded in the retrieved chunks.
+- The API (`/api/assistant`) returns the answer and the node trace, which the UI shows as a live graph.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Starter kit (`public/starter-kit/`)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The content lives in `src/data/curriculum.ts`, and the notebooks are generated from that same file, so the website and notebooks never drift apart.
+
+```bash
+npm run build:kit   # regenerates the datasets + day1/day2/day3 notebooks + aidlc-starter-kit.zip
+```
+
+The kit contains the three notebooks, `features.py` (shared training and serving code), `api/` (FastAPI, Pydantic validation, JSON logging, 7 pytest tests), the synthetic datasets (with 7 planted data traps and a drifted new semester) and the templates (problem brief, experiment log, model card, monitoring checklist).
+
+All three notebooks were executed end-to-end and `pytest api/test_api.py` passes (7/7).
+
+## Deploy
+
+Works on any Node host (e.g. Vercel): set `GROQ_API_KEY` (and optionally `GROQ_MODEL`, `GROQ_ROUTER_MODEL`) as environment variables.

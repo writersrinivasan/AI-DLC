@@ -1,0 +1,15 @@
+{
+  "age": 20,
+  "attendance_pct": 62.5,
+  "assignments_submitted_pct": 58.0,
+  "avg_quiz_score": 48.5,
+  "midterm_score": 41.0,
+  "lms_logins_per_week": 2,
+  "hours_studied_per_week": 5.5,
+  "late_submissions": 4,
+  "distance_from_campus_km": 18.2,
+  "program": "Engineering",
+  "study_mode": "Full-time",
+  "has_part_time_job": "Yes",
+  "scholarship": "No"
+}
