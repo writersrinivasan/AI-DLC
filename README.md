@@ -13,11 +13,21 @@ It is built around one project, *Student Performance Risk Prediction*, taken fro
 ```bash
 cd aidlc-workshop
 npm install
-cp .env.example .env.local      # add your GROQ_API_KEY (free at console.groq.com)
 npm run dev                     # http://localhost:3000
 ```
 
-Everything except the AI Coach works without a key.
+No server configuration is needed.
+
+### Groq API key: bring your own key (BYOK)
+
+Each participant clicks **🔑 Add key** in the top bar and pastes a free key from [console.groq.com/keys](https://console.groq.com/keys).
+
+- **Testing:** the key is tested first (`/api/assistant/verify` lists models, which costs no tokens).
+- **Storage:** the key is kept only in that browser's localStorage.
+- **Use:** it is sent with each AI Coach request in the `x-groq-api-key` header, then passed to Groq through LangGraph's per-run `configurable` (never through a global).
+- **Privacy:** it is never stored or logged on the server.
+- **Quota:** each learner uses their own Groq quota.
+- **Server fallback (optional):** set `GROQ_API_KEY` in `.env.local`, and it is used for anyone who hasn't added a key. A key in the browser always takes precedence.
 
 ## What's inside
 
@@ -69,4 +79,4 @@ All three notebooks were executed end-to-end and `pytest api/test_api.py` passes
 
 ## Deploy
 
-Works on any Node host (e.g. Vercel): set `GROQ_API_KEY` (and optionally `GROQ_MODEL`, `GROQ_ROUTER_MODEL`) as environment variables.
+Works on any Node host (e.g. Vercel), with no environment variables required thanks to BYOK. Optionally set `GROQ_API_KEY` (fallback), `GROQ_MODEL` or `GROQ_ROUTER_MODEL`.

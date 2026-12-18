@@ -4,6 +4,7 @@ import { Bot, BookOpen, FlaskConical, GraduationCap, Menu, Presentation, X } fro
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { KeySettings } from "@/components/KeySettings";
 
 const links = [
   { href: "/day/1", label: "Day 1", dot: "bg-pink-500" },
@@ -53,9 +54,12 @@ export function Navbar() {
           })}
         </div>
 
-        <button className="lg:hidden p-2 rounded-xl hover:bg-violet-50" onClick={() => setOpen(!open)} aria-label="Toggle menu">
-          {open ? <X /> : <Menu />}
-        </button>
+        <div className="flex items-center gap-1">
+          <KeySettings />
+          <button className="lg:hidden p-2 rounded-xl hover:bg-violet-50" onClick={() => setOpen(!open)} aria-label="Toggle menu">
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
       </nav>
       {open && (
         <div className="lg:hidden border-t border-violet-100 bg-white/95 px-5 py-3 grid gap-1">

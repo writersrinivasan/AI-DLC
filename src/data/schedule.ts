@@ -61,7 +61,7 @@ export const days: Day[] = [
       "Ask everyone to run: python -c \"import pandas, sklearn, seaborn\"",
       "Colab fallback link ready on the first slide",
       "Form teams of 3–4 (mix coders and non-coders)",
-      "Groq API key configured for the AI Coach",
+      "Ask participants to create a free Groq key (console.groq.com/keys) and add it via 🔑",
     ],
     exitTicket: "Name one thing that would have silently broken your model if you hadn't checked the data.",
     stretch: "Add missing-value indicator columns and a 'days since enrollment' feature, then compare pipeline output shapes.",

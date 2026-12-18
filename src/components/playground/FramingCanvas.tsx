@@ -3,7 +3,7 @@
 import { Download, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { Markdown } from "@/components/Markdown";
-import { askCoach } from "@/lib/coach";
+import { CoachError, askCoach, openKeySettings } from "@/lib/coach";
 import { useLocal } from "@/lib/useLocal";
 
 const FIELDS = [
@@ -49,6 +49,7 @@ export function FramingCanvas() {
       setReview(r.answer);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof CoachError && ["missing_key", "invalid_key", "bad_key"].includes(e.code ?? "")) openKeySettings();
     } finally {
       setLoading(false);
     }

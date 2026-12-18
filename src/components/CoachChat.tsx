@@ -6,9 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/Markdown";
 import { modules } from "@/data/curriculum";
-import { type CoachReply, type Mode, askCoach } from "@/lib/coach";
+import { KEY_STORAGE } from "@/lib/byok";
+import { CoachError, type CoachReply, type Mode, askCoach, openKeySettings } from "@/lib/coach";
+import { useLocal } from "@/lib/useLocal";
 
-type Msg = { role: "user" | "assistant"; content: string; meta?: CoachReply; error?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; meta?: CoachReply; error?: boolean; keyError?: boolean };
 
 const MODES: { id: Mode | null; label: string; emoji: string; color: string }[] = [
   { id: null, label: "Auto (router)", emoji: "🧭", color: "from-slate-700 to-slate-500" },
@@ -43,7 +45,8 @@ export function CoachChat() {
   const [mode, setMode] = useState<Mode | null>((params.get("mode") as Mode) || null);
   const [moduleId, setModuleId] = useState<number | null>(params.get("module") ? Number(params.get("module")) : null);
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<{ configured: boolean; models: { router: string; answer: string } } | null>(null);
+  const [status, setStatus] = useState<{ serverKey: boolean; models: { router: string; answer: string } } | null>(null);
+  const [userKey] = useLocal<string>(KEY_STORAGE, "");
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -51,7 +54,10 @@ export function CoachChat() {
     fetch("/api/assistant").then((r) => r.json()).then(setStatus, () => null);
     inputRef.current?.focus();
   }, []);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [messages, loading]);
+  useEffect(() => {
+    // Block body on purpose: newer browsers return a Promise from scrollIntoView, and effects must not return one.
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, loading]);
 
   const lastMeta = [...messages].reverse().find((m) => m.meta)?.meta;
 
@@ -70,7 +76,9 @@ export function CoachChat() {
       });
       setMessages([...next, { role: "assistant", content: reply.answer, meta: reply }]);
     } catch (e) {
-      setMessages([...next, { role: "assistant", content: e instanceof Error ? e.message : String(e), error: true }]);
+      const keyError = e instanceof CoachError && ["missing_key", "invalid_key", "bad_key"].includes(e.code ?? "");
+      setMessages([...next, { role: "assistant", content: e instanceof Error ? e.message : String(e), error: true, keyError }]);
+      if (keyError) openKeySettings();
     } finally {
       setLoading(false);
     }
@@ -80,10 +88,14 @@ export function CoachChat() {
     <div className="grid xl:grid-cols-[minmax(0,1fr)_360px] gap-5">
       {/* CHAT */}
       <div className="card flex flex-col h-[calc(100vh-11rem)] min-h-[560px] overflow-hidden">
-        {status && !status.configured && (
-          <div className="m-4 mb-0 rounded-2xl bg-amber-50 border border-amber-200 p-3 text-sm">
-            ⚠️ <b>GROQ_API_KEY is not configured.</b> Create <code className="font-mono">.env.local</code> with <code className="font-mono">GROQ_API_KEY=gsk_…</code> and restart{" "}
-            <code className="font-mono">npm run dev</code>. Free keys: console.groq.com.
+        {status && !userKey && !status.serverKey && (
+          <div className="m-4 mb-0 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-amber-50 to-pink-50 border border-amber-200 p-3 text-sm">
+            <span>
+              🔑 <b>Bring your own key:</b> add your free Groq API key to start chatting. It stays in this browser.
+            </span>
+            <button onClick={openKeySettings} className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-600 text-white px-3 py-1.5 font-bold shadow">
+              Add Groq key
+            </button>
           </div>
         )}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
@@ -134,7 +146,18 @@ export function CoachChat() {
                       <span className="text-indigo-900/50 font-semibold">{(m.meta.totalMs / 1000).toFixed(1)}s</span>
                     </div>
                   )}
-                  {m.error ? <p>⚠️ {m.content}</p> : <Markdown>{m.content}</Markdown>}
+                  {m.error ? (
+                    <div>
+                      <p>⚠️ {m.content}</p>
+                      {m.keyError && (
+                        <button onClick={openKeySettings} className="mt-2 rounded-xl bg-white px-3 py-1.5 text-sm font-bold text-violet-700 ring-1 ring-violet-200">
+                          🔑 Open key settings
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <Markdown>{m.content}</Markdown>
+                  )}
                   {m.meta && <TraceDetails meta={m.meta} />}
                 </div>
               </div>
@@ -216,8 +239,15 @@ export function CoachChat() {
             <li>🧠 Quiz Master makes warm-ups for Day 2 and Day 3.</li>
             <li>✅ Always verify answers. The AI can be wrong.</li>
           </ul>
+          <p className="mt-3 text-xs font-semibold">
+            🔑 Key in use:{" "}
+            {userKey ? <span className="text-emerald-700">yours (this browser)</span> : status?.serverKey ? <span className="text-sky-700">trainer&apos;s server key</span> : <span className="text-amber-700">none yet</span>}
+            <button onClick={openKeySettings} className="ml-2 underline text-violet-700">
+              change
+            </button>
+          </p>
           {status && (
-            <p className="mt-3 text-xs text-indigo-900/50">
+            <p className="mt-1 text-xs text-indigo-900/50">
               Models: router <code>{status.models.router}</code> · answers <code>{status.models.answer}</code>
             </p>
           )}

@@ -35,7 +35,7 @@ const preSession = [
   "Starter-kit zip shared 2 days before; dataset + data dictionary + target definition included",
   "Notebook skeletons, API starter code, sample JSON and troubleshooting notes ready (all in the kit)",
   "Stable internet for Colab, package installs and the AI Coach",
-  "GROQ_API_KEY set on the machine running this app; AI Coach tested once",
+  "Each participant creates a free Groq key at console.groq.com/keys (BYOK) and saves it via the 🔑 button",
   "Teams of 3–4 formed (mix of coders and non-coders)",
   "Scope guard: MLflow and Evidently shown as demos only (optional)",
   "Twist cards printed for the Day 3 capstone",
@@ -59,7 +59,8 @@ const faq = [
   ["[Errno 48] address already in use (port 8000)", "Another uvicorn is running: stop it or use --port 8001."],
   ["Every request returns 422", "Read the 'detail' list: field name + reason. Compare with api/sample_valid.json or use the Request Builder."],
   ["ValueError: could not convert string to float: 'Male'", "A categorical column reached a numeric transformer. Check NUMERIC/CATEGORICAL lists in the ColumnTransformer."],
-  ["AI Coach says GROQ_API_KEY is not set", "Add it to .env.local in the app folder and restart npm run dev."],
+  ["AI Coach asks for a key / says the key was rejected", "Click 🔑 in the top bar, paste a fresh key from console.groq.com/keys and press Save & test. Keys live only in that browser."],
+  ["Groq rate limit reached", "Free keys have per-minute limits. With BYOK each learner has their own quota; wait a few seconds and retry."],
 ];
 
 export default function TrainerPage() {

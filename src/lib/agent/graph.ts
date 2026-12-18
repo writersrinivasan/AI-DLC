@@ -1,6 +1,6 @@
 import { AIMessage, type BaseMessage, SystemMessage } from "@langchain/core/messages";
 import { ChatGroq } from "@langchain/groq";
-import { Annotation, END, START, StateGraph, messagesStateReducer } from "@langchain/langgraph";
+import { Annotation, END, type LangGraphRunnableConfig, START, StateGraph, messagesStateReducer } from "@langchain/langgraph";
 import { modules } from "@/data/curriculum";
 import { retrieve, type Source } from "./retrieve";
 
@@ -45,8 +45,13 @@ export const MODELS = {
   answer: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
 };
 
-const llm = (model: string, temperature: number, maxTokens = 1400) =>
-  new ChatGroq({ model, temperature, maxTokens, apiKey: process.env.GROQ_API_KEY });
+// BYOK: the caller's key arrives per run via config.configurable.groqApiKey (never stored or logged).
+// Falls back to an optional server key so a trainer can still provide one for the whole room.
+const keyFrom = (config?: LangGraphRunnableConfig) =>
+  (config?.configurable?.groqApiKey as string | undefined) || process.env.GROQ_API_KEY;
+
+const llm = (config: LangGraphRunnableConfig | undefined, model: string, temperature: number, maxTokens = 1400) =>
+  new ChatGroq({ model, temperature, maxTokens, apiKey: keyFrom(config) });
 
 const lastUserText = (s: S) => {
   const m = [...s.messages].reverse().find((x) => x.getType() === "human");
@@ -85,7 +90,7 @@ function heuristicIntent(text: string): Intent {
   return "tutor";
 }
 
-async function routerNode(s: S): Promise<Partial<S>> {
+async function routerNode(s: S, config?: LangGraphRunnableConfig): Promise<Partial<S>> {
   const t0 = Date.now();
   if (s.forcedIntent) {
     return {
@@ -99,7 +104,7 @@ async function routerNode(s: S): Promise<Partial<S>> {
   let reason = "keyword fallback";
   let moduleHint = s.moduleHint ?? null;
   try {
-    const res = await llm(MODELS.router, 0, 80).invoke([new SystemMessage(ROUTER_PROMPT), { role: "user", content: text.slice(0, 2000) }]);
+    const res = await llm(config, MODELS.router, 0, 80).invoke([new SystemMessage(ROUTER_PROMPT), { role: "user", content: text.slice(0, 2000) }]);
     const json = JSON.parse(String(res.content).match(/\{[\s\S]*\}/)?.[0] ?? "{}");
     if (INTENTS.includes(json.intent)) {
       intent = json.intent;
@@ -181,7 +186,7 @@ Then give a total /16, the top 3 concrete improvements, and a rewritten one-sent
 };
 
 function specialist(intent: Intent) {
-  return async (s: S): Promise<Partial<S>> => {
+  return async (s: S, config?: LangGraphRunnableConfig): Promise<Partial<S>> => {
     const t0 = Date.now();
     const p = PERSONAS[intent];
     const system = `${WORKSHOP}
@@ -190,7 +195,7 @@ ROLE: ${p.label}
 ${p.rules}
 ${s.context ? `\nRelevant workshop material (cite as [n] when you use it):\n${s.context}` : ""}`;
     const history = s.messages.slice(-10);
-    const res = await llm(MODELS.answer, p.temperature).invoke([new SystemMessage(system), ...history]);
+    const res = await llm(config, MODELS.answer, p.temperature).invoke([new SystemMessage(system), ...history]);
     return {
       messages: [new AIMessage(String(res.content))],
       trace: [{ node: intent, ms: Date.now() - t0, detail: `${p.label} · ${MODELS.answer}` }],

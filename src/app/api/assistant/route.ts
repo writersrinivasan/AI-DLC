@@ -2,6 +2,7 @@ import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import { connection } from "next/server";
 import { z } from "zod";
 import { INTENTS, MODELS, PERSONA_LABELS, getCoachGraph } from "@/lib/agent/graph";
+import { KEY_HEADER, looksLikeGroqKey } from "@/lib/byok";
 
 const Body = z.object({
   messages: z
@@ -14,14 +15,19 @@ const Body = z.object({
 
 export async function GET() {
   await connection(); // evaluate env at request time, not at build time
-  return Response.json({ configured: Boolean(process.env.GROQ_API_KEY), models: MODELS, personas: PERSONA_LABELS });
+  return Response.json({ serverKey: Boolean(process.env.GROQ_API_KEY), models: MODELS, personas: PERSONA_LABELS });
 }
 
 export async function POST(req: Request) {
-  if (!process.env.GROQ_API_KEY) {
+  // BYOK: prefer the learner's own key from the request header; fall back to an optional server key.
+  const userKey = req.headers.get(KEY_HEADER)?.trim() || "";
+  if (userKey && !looksLikeGroqKey(userKey)) {
+    return Response.json({ error: "That doesn't look like a Groq API key (it should start with gsk_).", code: "bad_key" }, { status: 400 });
+  }
+  if (!userKey && !process.env.GROQ_API_KEY) {
     return Response.json(
-      { error: "GROQ_API_KEY is not set. Add it to .env.local (see README) and restart the dev server." },
-      { status: 503 },
+      { error: "Add your Groq API key (🔑 button) to use the AI Coach. Get a free key at console.groq.com/keys.", code: "missing_key" },
+      { status: 401 },
     );
   }
 
@@ -36,11 +42,14 @@ export async function POST(req: Request) {
 
   const started = Date.now();
   try {
-    const result = await getCoachGraph().invoke({
-      messages: messages.slice(-12).map((m) => (m.role === "user" ? new HumanMessage(m.content) : new AIMessage(m.content))),
-      forcedIntent: mode ?? null,
-      moduleHint: module ?? null,
-    });
+    const result = await getCoachGraph().invoke(
+      {
+        messages: messages.slice(-12).map((m) => (m.role === "user" ? new HumanMessage(m.content) : new AIMessage(m.content))),
+        forcedIntent: mode ?? null,
+        moduleHint: module ?? null,
+      },
+      { configurable: { groqApiKey: userKey || undefined } },
+    );
     const last = result.messages.at(-1);
     return Response.json({
       answer: typeof last?.content === "string" ? last.content : JSON.stringify(last?.content),
@@ -51,19 +60,22 @@ export async function POST(req: Request) {
       sources: result.sources ?? [],
       trace: result.trace,
       totalMs: Date.now() - started,
+      keySource: userKey ? "yours" : "server",
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error("[assistant]", message);
-    const status = /401|invalid api key/i.test(message) ? 401 : /429|rate limit/i.test(message) ? 429 : 502;
+    // Never log the key itself; error messages from the SDK don't include it.
+    console.error("[assistant]", message.slice(0, 300));
+    const status = /401|invalid api key|invalid_api_key/i.test(message) ? 401 : /429|rate limit/i.test(message) ? 429 : 502;
     return Response.json(
       {
         error:
           status === 401
-            ? "Groq rejected the API key. Check GROQ_API_KEY."
+            ? "Groq rejected the API key. Check it in 🔑 settings (console.groq.com/keys)."
             : status === 429
-              ? "Groq rate limit reached. Wait a few seconds and retry."
+              ? "Groq rate limit reached for this key. Wait a few seconds and retry."
               : "The AI Coach could not answer right now. Check the model name (GROQ_MODEL) and server logs.",
+        code: status === 401 ? "invalid_key" : undefined,
       },
       { status },
     );
