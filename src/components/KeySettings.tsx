@@ -2,6 +2,7 @@
 
 import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { KEY_HEADER, KEY_STORAGE, looksLikeGroqKey, maskKey } from "@/lib/byok";
 import { useLocal } from "@/lib/useLocal";
 
@@ -18,6 +19,21 @@ export function KeySettings() {
     window.addEventListener("open-key-settings", onOpen);
     return () => window.removeEventListener("open-key-settings", onOpen);
   }, []);
+
+  // Lock page scroll and close on Escape while the dialog is open.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -58,9 +74,10 @@ export function KeySettings() {
         <span className={`w-2 h-2 rounded-full ${key ? "bg-emerald-500" : "bg-amber-500"}`} />
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center p-4 bg-indigo-950/40 backdrop-blur-sm" onClick={close}>
-          <div className="w-full max-w-lg card p-0 overflow-hidden animate-pop" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Groq API key">
+      {open && createPortal(
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-indigo-950/50 backdrop-blur-sm" onClick={close}>
+          <div className="min-h-full flex items-center justify-center p-4">
+          <div className="w-full max-w-lg card p-0 overflow-hidden animate-pop text-left" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Groq API key">
             <div className="p-6 text-white bg-gradient-to-br from-fuchsia-500 via-violet-600 to-indigo-600 relative">
               <button onClick={close} className="absolute right-4 top-4 p-1 rounded-lg hover:bg-white/20" aria-label="Close">
                 <X size={18} />
@@ -68,7 +85,7 @@ export function KeySettings() {
               <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest opacity-90">
                 <KeyRound size={16} /> Bring your own key
               </div>
-              <h2 className="font-display text-2xl font-extrabold mt-1">Connect the AI Coach to Groq</h2>
+              <h2 className="font-display text-2xl font-extrabold mt-1 pr-8">Connect the AI Coach to Groq</h2>
               <p className="text-sm opacity-90 mt-1">Each participant uses their own free Groq key, so the room shares no quota and no one shares secrets.</p>
             </div>
 
@@ -99,8 +116,8 @@ export function KeySettings() {
                 <li>Paste it below and press <b>Save & test</b>.</li>
               </ol>
 
-              <div className="flex gap-2">
-                <div className="flex-1 flex items-center rounded-2xl border border-violet-200 bg-white focus-within:ring-2 focus-within:ring-violet-300">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex-1 min-w-0 flex items-center rounded-2xl border border-violet-200 bg-white focus-within:ring-2 focus-within:ring-violet-300">
                   <input
                     type={show ? "text" : "password"}
                     value={draft}
@@ -109,7 +126,7 @@ export function KeySettings() {
                     placeholder={key ? "Paste a new key to replace" : "gsk_…"}
                     autoComplete="off"
                     spellCheck={false}
-                    className="flex-1 bg-transparent px-4 py-3 text-sm font-mono outline-none"
+                    className="flex-1 min-w-0 bg-transparent px-4 py-3 text-sm font-mono outline-none"
                   />
                   <button onClick={() => setShow(!show)} className="px-3 text-slate-400 hover:text-slate-700" aria-label={show ? "Hide key" : "Show key"}>
                     {show ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -118,7 +135,7 @@ export function KeySettings() {
                 <button
                   onClick={saveAndTest}
                   disabled={!draft.trim() || state.kind === "testing"}
-                  className="rounded-2xl bg-gradient-to-r from-fuchsia-500 to-violet-600 px-4 font-bold text-white shadow-lg disabled:opacity-40 inline-flex items-center gap-1.5"
+                  className="rounded-2xl bg-gradient-to-r from-fuchsia-500 to-violet-600 px-4 py-3 sm:py-0 whitespace-nowrap justify-center font-bold text-white shadow-lg disabled:opacity-40 inline-flex items-center gap-1.5"
                 >
                   {state.kind === "testing" ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save & test
                 </button>
@@ -140,7 +157,9 @@ export function KeySettings() {
               </div>
             </div>
           </div>
-        </div>
+          </div>
+        </div>,
+        document.body,
       )}
     </>
   );
